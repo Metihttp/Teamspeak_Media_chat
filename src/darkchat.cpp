@@ -10,6 +10,7 @@
 
 #include <algorithm>
 
+#include "autolinkdoc.h"    // 2.7.5: a bare web address's link (bookkeeping)
 #include "chatcolors.h"
 #include "layoutformat.h"
 #include "polldoc.h"        // 2.7.1 review: the poll card's line break (bookkeeping)
@@ -153,14 +154,16 @@ bool isModuleProperty(int id)
 // break (the message's format) and a text spoiler's text fragments, revealed (the text's format with the tint) or a link's
 // space in a hidden one (the link's format without the link), each with its format before (kBefore, mapped as a kept format,
 // what the spoiler gives back): a link revealed while dark mode was on kept dark mode's colour after off, one revealed before
-// kept the skin's on the dark chat. The spoiler's objects (words, markers) are objects: never recoloured.
+// kept the skin's on the dark chat. The spoiler's objects (words, markers) are objects: never recoloured. 2.7.5: a bare web
+// address's link (autolinkdoc.h) is TeamSpeak's text as an anchor in TeamSpeak's link look: recoloured by that look like
+// TeamSpeak's own links, its format before (kAutoBefore) mapped as a kept format.
 bool isBookkeeping(int id, const QVariant& value)
 {
     if (id == textspoilerdoc::kKind)
         return value.toInt() == textspoilerdoc::Revealed || value.toInt() == textspoilerdoc::Space;
     return id == layoutformat::kOrigChar || id == layoutformat::kCollapsedLabel || id == layoutformat::kCollapsedSeparator
            || id == replydoc::kSeparatorProperty || id == polldoc::kSeparatorProperty || id == textspoilerdoc::kId
-           || id == textspoilerdoc::kBefore;
+           || id == textspoilerdoc::kBefore || id == autolinkdoc::kAutoLink || id == autolinkdoc::kAutoBefore;
 }
 
 // Whether the format's own colour is TeamSpeak's (or another plugin's, or a person's): no property of TS Media's modules,

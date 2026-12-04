@@ -1,9 +1,9 @@
 // R-DEF-1 (2.7.0): Options > Addons > Reload. The real plugin (this build's tsmedia DLL) is loaded into a fake
 // TeamSpeak window, unloaded (ts3plugin_shutdown, then the DLL freed) and loaded again, the way TeamSpeak's Reload
-// does it, with a long chat like a real one (TS Media pictures and albums, HD emoji, replies, polls, web links, own
-// messages, system and day lines; or ServerQuery lines with picture links; or ServerQuery page links whose web cards an
-// earlier session left in cache/links, with or without one album, like the live L14 chat; made-up people only). A chat
-// at its end must be at its end again, and a reader scrolled up must see their line at the same place.
+// does it, with a long chat like a real one (TS Media pictures and albums, HD emoji, replies, polls, web links, bare web
+// addresses (2.7.5), own messages, system and day lines; or ServerQuery lines with picture links; or ServerQuery page links
+// whose web cards an earlier session left in cache/links, with or without one album, like the live L14 chat; made-up people
+// only). A chat at its end must be at its end again, and a reader scrolled up must see their line at the same place.
 //
 // Each case runs in a child process (this executable, one test function, its own TeamSpeak config folder), so the
 // plugin's statics and the scaling (QT_FONT_DPI, QT_SCALE_FACTOR: per process, like the live instances) never touch
@@ -390,6 +390,8 @@ void fillChat(QTextDocument* doc, int messages, const QByteArray& kind)
             body = pollHtml(s, i);
         } else if (i % 4 == 0) {
             body = QStringLiteral("r261 %1 %2%2 that was great %3").arg(i).arg(emoji.at(i % emoji.size()), emoji.at((i + 1) % emoji.size()));
+        } else if (i % 8 == 3) { // 2.7.5: bare web addresses (TS Media links them; no request, no preview)
+            body = QStringLiteral("r261 %1 see shop%1.example.com and example.org/r%1").arg(i);
         } else if (i % 6 == 1) {
             body = QStringLiteral("r261 %1 a longer message that wraps over more than one line in the chat, so its bubble is taller than the others "
                                   "and the reader's place falls inside it")

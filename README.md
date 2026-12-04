@@ -38,6 +38,7 @@ No cloud · No telemetry · Files stay on your TeamSpeak server
 - **A modern chat.** Names, avatars and times above grouped messages, Telegram-like bubbles with yours on the right, and centred system lines, only in your own view. Your chat zoom is remembered, and TS Media's own lines stay readable on any theme.
 - **Dark mode (new in 2.7).** One switch turns all of TeamSpeak into a calm, warm dark theme — the channel tree, the chat, menus and dialogs — and back to your own TeamSpeak style exactly ([below](#dark-mode)).
 - **Format your text (new in 2.7).** Select text in the chat input and right-click for bold, italic, underline or a spoiler; people with TS Media see spoilers as bars until they click them ([below](#format-your-text)).
+- **Web addresses are links (new in 2.7.5).** `example.com` or `discord.gg/abc` written without `https://` shows as a link and opens with one click, like TeamSpeak's own links; nothing is loaded for it ([which addresses](docs/USAGE.md#web-addresses-as-links)).
 - **Reply and react.** Reply to any message, Discord-style, and react to any message or media with any emoji.
 - **HD emoji.** Sharp Windows 11 emoji in the chat, TeamSpeak's own emoji button opening an HD picker, and big emoji for messages of only emoji.
 - **Your GIFs, one click away.** The picker's GIFs tab keeps the GIFs you send (Giphy, Tenor, Klipy, Imgur and other GIF sites, GIF links and GIF files you upload), like Telegram; *Save to GIFs* keeps any other. Stored only on your PC.
@@ -333,4 +334,5 @@ This project is **not open source** and comes with no open-source license. The s
 - [TeamSpeak 3 Client Plugin SDK](https://github.com/teamspeak/ts3client-pluginsdk), copyright TeamSpeak Systems GmbH, included as a git submodule and not covered by this project's copyright.
 - Qt 5.15 (The Qt Company), loaded from the TeamSpeak installation at runtime; Windows Media Foundation (Microsoft) for video, audio and voice messages.
 - Microsoft Edge WebView2 SDK loader (Microsoft, BSD-style license, reproduced in [THIRD-PARTY-NOTICES](docs/THIRD-PARTY-NOTICES.md)), linked into the YouTube player helper; the WebView2 Runtime is part of Windows.
+- The names of the top-level domains that web addresses are recognized by (`src/autolinktlds.inc`, 2.7.5) come from the [Public Suffix List](https://publicsuffix.org) (Mozilla Public License 2.0, see [THIRD-PARTY-NOTICES](docs/THIRD-PARTY-NOTICES.md)).
 - TeamSpeak is a trademark of TeamSpeak Systems GmbH; Discord is a trademark of Discord Inc. This project is not affiliated with or endorsed by either of them.

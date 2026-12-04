@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(tsmedia VERSION 2.7.4 LANGUAGES CXX RC)
+project(tsmedia VERSION 2.7.5 LANGUAGES CXX RC)
 
 set(PLUGIN_NAME        "TS Media chat")
 set(PLUGIN_AUTHOR      "MehdiHttp")
@@ -159,6 +159,11 @@ add_library(tsmedia SHARED
     src/textspoilerdoc.cpp    src/textspoilerdoc.h
     src/chattextspoilers.cpp  src/chattextspoilers.h
     src/inputformat.cpp       src/inputformat.h
+    # 2.7.5: bare web addresses in the chats become links (the detector with its table of top-level domains, the
+    # documents, the chat module)
+    src/autolink.cpp          src/autolink.h        src/autolinktlds.inc
+    src/autolinkdoc.cpp       src/autolinkdoc.h
+    src/chatautolink.cpp      src/chatautolink.h
     # 2.2 album
     src/albums.cpp            src/albums.h
     src/chatalbums.cpp
@@ -694,6 +699,9 @@ if(TSMEDIA_BUILD_TESTS)
     target_sources(tsmedia_tests PRIVATE tests/tst_textformat.cpp tests/tst_textspoiler.cpp tests/tst_chattextspoilers.cpp
         tests/tst_inputformat.cpp src/textformat.cpp src/textspoiler.cpp src/textspoilerdoc.cpp src/chattextspoilers.cpp
         src/inputformat.cpp)
+    # 2.7.5: bare web addresses become links: the detector's corpus and table, the look, where, the readers, round trips,
+    # the click path, the reader's place, the chat module, the cost on a long history
+    target_sources(tsmedia_tests PRIVATE tests/tst_autolink.cpp src/autolink.cpp src/autolinkdoc.cpp src/chatautolink.cpp)
     target_include_directories(tsmedia_tests PRIVATE src tests player third_party/ts3client-pluginsdk/include
         ${CMAKE_CURRENT_BINARY_DIR}/generated) # 2.2 servergroup: groupicon_data.h
     target_compile_definitions(tsmedia_tests PRIVATE ${TSMEDIA_COMMON_OPTIONS}

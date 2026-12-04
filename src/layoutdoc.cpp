@@ -19,6 +19,7 @@
 #include <cmath>
 
 #include "albums.h"      // uidFromClientHref
+#include "autolinkdoc.h"  // 2.7.5: a bare web address's link is kept as TeamSpeak's text
 #include "darkchat.h"    // 2.7 dark mode: kOriginal goes with the colour it belongs to
 #include "emojiformat.h" // HD emoji: read and stored as TeamSpeak showed them
 #include "i18n.h"
@@ -93,9 +94,11 @@ QString leadingTime(const QString& text, int* length)
 }
 
 // An HD emoji's piece as TeamSpeak showed it (its text, or TeamSpeak's emoticon picture it replaced), so
-// what we keep never holds a picture of ChatEmoji's (whose resources it drops when it goes).
-QPair<QString, QTextFormat> asReceived(const QString& text, const QTextCharFormat& format)
+// what we keep never holds a picture of ChatEmoji's (whose resources it drops when it goes). 2.7.5: and without a bare web
+// address's link of ours (autolinkdoc.h, given back after the layout on unload; a header never has one).
+QPair<QString, QTextFormat> asReceived(const QString& text, const QTextCharFormat& received)
 {
+    const QTextCharFormat format = autolinkdoc::teamSpeakFormat(received);
     if (!emojiformat::isHd(format))
         return {text, format};
     const QString emoji = emojiformat::originalText(format);

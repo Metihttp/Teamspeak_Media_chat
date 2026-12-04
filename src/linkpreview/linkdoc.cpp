@@ -11,6 +11,7 @@
 
 #include <algorithm>
 
+#include "autolinkdoc.h" // 2.7.5: a bare web address's link is no link here (no preview, no load)
 #include "emojiformat.h"
 #include "layoutdoc.h"
 #include "layoutformat.h"
@@ -120,11 +121,13 @@ QVector<Link> linksIn(const QTextBlock& block, const QStringList& excluded)
     QVector<Link> out;
     if (!block.isValid() || !block.isVisible())
         return out;
-    // A cheap look first: most lines have no web link.
+    // A cheap look first: most lines have no web link. 2.7.5: a bare web address TS Media linked (autolinkdoc.h) is text here:
+    // it never gets a preview, a load or a request, and the message's links stay those its sender's plugin reads.
     bool any = false;
     for (auto it = block.begin(); !it.atEnd() && !any; ++it) {
         const QTextFragment f = it.fragment();
-        any = f.isValid() && f.charFormat().isAnchor() && f.charFormat().anchorHref().startsWith(QLatin1String("http"), Qt::CaseInsensitive);
+        any = f.isValid() && f.charFormat().isAnchor() && !autolinkdoc::isAutoLink(f.charFormat())
+              && f.charFormat().anchorHref().startsWith(QLatin1String("http"), Qt::CaseInsensitive);
     }
     if (!any)
         return out;
@@ -143,7 +146,7 @@ QVector<Link> linksIn(const QTextBlock& block, const QStringList& excluded)
         if (!f.isValid())
             continue;
         const QTextCharFormat cf = f.charFormat();
-        if (!cf.isAnchor() || cf.isImageFormat()) {
+        if (!cf.isAnchor() || cf.isImageFormat() || autolinkdoc::isAutoLink(cf)) {
             lastHref.clear(); // something else between two pieces of one address: two links
             continue;
         }

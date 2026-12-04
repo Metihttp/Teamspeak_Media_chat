@@ -6,7 +6,7 @@
 //    their colour is >= 3:1 on every skin; long spoilers wrap.
 //  * ChatTextSpoilers on a QTextBrowser chat: hidden by the 0 ms pass before any paint (critique H2; a caption's
 //    spoiler too, the media link after it untouched), clicks reveal one spoiler, the menu's Reveal, the setting on and
-//    off, a document swap, the reader's place, unload.
+//    off, a document swap, the reader's place, unload; 2.7.5: bare web addresses linked in the same chat.
 
 #include <QAbstractTextDocumentLayout>
 #include <QAction>
@@ -23,6 +23,8 @@
 #include <QTextFragment>
 #include <QtTest>
 
+#include "autolinkdoc.h"
+#include "chatautolink.h"
 #include "chatemoji.h"
 #include "chatscroll.h"
 #include "chattextspoilers.h"
@@ -964,6 +966,60 @@ class TestChatTextSpoilers : public QObject
         QCOMPARE(snapshot(chat.doc()), before);
         QVERIFY(!chat.doc()->documentLayout()->handlerForObject(textspoilerdoc::kObjectType));
         QCOMPARE(chat.browser.viewport()->cursor().shape(), Qt::IBeamCursor);
+    }
+
+    // 2.7.5: with bare web addresses linked in the same chat (ChatAutoLink attached after the spoilers, as ChatIntegration
+    // does): a hidden spoiler's address stays hidden and is no link, a revealed one becomes a link with the tint, hiding
+    // it again (the setting off) works with that link in it, and the unload of both gives TeamSpeak's text back.
+    void addressesInsideSpoilers()
+    {
+        Chat chat;
+        message(chat.doc(), tschat::darkSkin(), QStringLiteral("[spoiler]shop.example.com/secret[/spoiler] and example.org"));
+        message(chat.doc(), tschat::darkSkin(), QStringLiteral("[spoiler]by the setting example.net[/spoiler]"));
+        const QStringList before = snapshot(chat.doc());
+        chat.attach();
+        ChatAutoLink::Host host;
+        host.othersMutating = [&chat] { return chat.mutating; };
+        host.setMutating    = [&chat](bool on) {
+            const bool was = chat.mutating;
+            chat.mutating  = on;
+            return was;
+        };
+        auto* links = new ChatAutoLink(host);
+        links->attach(&chat.browser);
+        links->processNow();
+        QCOMPARE(autolinkdoc::count(chat.doc()), 1); // example.org only
+        QVERIFY(!chat.doc()->toPlainText().contains(QLatin1String("secret")));
+        QCOMPARE(rawPairCount(chat.doc()), 0);
+        // A click reveals the first: its address becomes a link (the module sees the reveal's change), the tint kept.
+        QVERIFY(chat.click(chat.spoilers->barRects(&chat.browser, all(chat.doc()).at(0).id).value(0).center()));
+        QVERIFY(links->earlyPending());
+        links->runEarly();
+        QCOMPARE(autolinkdoc::count(chat.doc()), 2);
+        QTextCursor c(chat.doc());
+        c.setPosition(chat.doc()->find(QStringLiteral("shop.example.com/secret")).selectionStart() + 3);
+        c.setPosition(c.position() + 1, QTextCursor::KeepAnchor);
+        QVERIFY(autolinkdoc::isAutoLink(c.charFormat()));
+        QCOMPARE(c.charFormat().anchorHref(), QStringLiteral("https://shop.example.com/secret"));
+        QCOMPARE(textspoilerdoc::kindOf(c.charFormat()), int(textspoilerdoc::Revealed));
+        QVERIFY(c.charFormat().background().style() != Qt::NoBrush);
+        // The setting reveals the second (linked too), off again hides it with its link (the clicked one stays).
+        Settings::instance().revealSpoilers = true;
+        chat.spoilers->settingsChanged();
+        links->processNow();
+        QCOMPARE(autolinkdoc::count(chat.doc()), 3);
+        Settings::instance().revealSpoilers = false;
+        chat.spoilers->settingsChanged();
+        QVERIFY(!chat.doc()->toPlainText().contains(QLatin1String("by the setting")));
+        QCOMPARE(chat.spoilers->hiddenCount(), 1);
+        links->processNow();
+        QCOMPARE(autolinkdoc::count(chat.doc()), 2);
+        // Unload in ChatIntegration's order: the links, then the spoilers.
+        delete links;
+        QCOMPARE(autolinkdoc::count(chat.doc()), 0);
+        delete chat.spoilers;
+        chat.spoilers = nullptr;
+        QCOMPARE(snapshot(chat.doc()), before);
     }
 
     // The chat at its end stays at its end when a long spoiler shrinks; a reader above keeps their line.

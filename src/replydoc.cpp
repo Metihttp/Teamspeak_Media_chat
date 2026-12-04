@@ -13,6 +13,7 @@
 #include <QVariantList>
 
 #include "albums.h"       // uidFromClientHref
+#include "autolinkdoc.h"  // 2.7.5: a bare web address's link reads as text
 #include "emojiformat.h"  // 2.2 emoji: HD pictures read as what they stand for
 #include "layoutformat.h" // chat redesign: headers kept in TS Media's chat layout
 #include "polldoc.h"      // 2.3 poll: a poll card's text
@@ -145,8 +146,8 @@ replies::Quote quoteFromRuns(const QVariantList& stored)
             text.truncate(end);
         if (format.isImageFormat())
             runs.append({textOf(text, format.toCharFormat()), QString()});
-        else if (!text.isEmpty())
-            runs.append({text, format.toCharFormat().isAnchor() ? format.toCharFormat().anchorHref() : QString()});
+        else if (!text.isEmpty()) // 2.7.5: a bare web address's link of ours is text (no href)
+            runs.append({text, format.toCharFormat().isAnchor() && !autolinkdoc::isAutoLink(format) ? format.toCharFormat().anchorHref() : QString()});
         if (end >= 0)
             break;
     }
@@ -155,9 +156,11 @@ replies::Quote quoteFromRuns(const QVariantList& stored)
 
 // 2.2 emoji: a piece of the quote line as TeamSpeak showed it. An HD emoji goes back to its text (or to
 // TeamSpeak's emoticon picture it replaced), so the stored line never holds a picture of ChatEmoji's,
-// whose resources it drops when it goes.
-QPair<QString, QTextFormat> asReceived(const QString& text, const QTextCharFormat& format)
+// whose resources it drops when it goes. 2.7.5: and without a bare web address's link of ours (autolinkdoc.h), which is
+// given back on unload before the modules that keep runs: what they give back later is TeamSpeak's format.
+QPair<QString, QTextFormat> asReceived(const QString& text, const QTextCharFormat& received)
 {
+    const QTextCharFormat format = autolinkdoc::teamSpeakFormat(received);
     if (!emojiformat::isHd(format))
         return {text, format};
     const QString emoji = emojiformat::originalText(format);
@@ -403,9 +406,11 @@ Message parseBlock(const QTextBlock& block)
                         runs.append({textOf(p.text.mid(from - p.start, to - from), p.format), QString()});
                         continue;
                     }
-                    if (p.format.isAnchor() && !isClientLink(p.format))
+                    // 2.7.5: a bare web address TS Media linked (autolinkdoc.h) is text, as TeamSpeak shows it.
+                    const bool link = p.format.isAnchor() && !autolinkdoc::isAutoLink(p.format);
+                    if (link && !isClientLink(p.format))
                         foreignLink = true; // a quote line of ours has no other links (URLs became "(link)")
-                    runs.append({p.text.mid(from - p.start, to - from), p.format.isAnchor() ? p.format.anchorHref() : QString()});
+                    runs.append({p.text.mid(from - p.start, to - from), link ? p.format.anchorHref() : QString()});
                 }
                 const replies::Quote quote = foreignLink ? replies::Quote() : replies::parseQuote(runs);
                 if (quote.valid()) {

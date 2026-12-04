@@ -622,19 +622,7 @@ layoutdoc::Env ChatLayout::envFor(View& v) const
     env.usualNickColor = v.statNick;
     // Mentions (P2): a shown chat belongs to the current server tab; what it learned there stays with it.
     env.mentions = Settings::instance().chatMentions;
-    if (b->isVisible()) {
-        const uint64 sch = ts3::currentConnection();
-        if (sch && ts3::isConnected(sch)) {
-            char* nick = nullptr;
-            if (ts3::funcs.getClientSelfVariableAsString && ts3::funcs.getClientSelfVariableAsString(sch, CLIENT_NICKNAME, &nick) == ERROR_ok) {
-                const QString own = ts3::takeString(nick);
-                if (!own.isEmpty() && own.size() <= 64) {
-                    v.ownNick = own;
-                    v.ownUid  = ts3::ownUid(sch);
-                }
-            }
-        }
-    }
+    learnOwn(v);
     if (b->isVisible()) {
         const uint64 sch = ts3::currentConnection();
         if (sch && ts3::isConnected(sch)) {
@@ -1192,6 +1180,34 @@ void ChatLayout::unstyle(QTextBrowser* browser, int block)
     layoutdoc::unstyle(doc, block);
     if (layoutdoc::hasOurs(doc->findBlockByNumber(block)))
         layoutdoc::sanitize(doc, block);
+}
+
+// Mentions (P2): a shown chat belongs to the current server tab; what it learned there stays with it.
+void ChatLayout::learnOwn(View& v)
+{
+    if (!v.browser || !v.browser->isVisible())
+        return;
+    const uint64 sch = ts3::currentConnection();
+    if (!sch || !ts3::isConnected(sch))
+        return;
+    char* nick = nullptr;
+    if (ts3::funcs.getClientSelfVariableAsString && ts3::funcs.getClientSelfVariableAsString(sch, CLIENT_NICKNAME, &nick) == ERROR_ok) {
+        const QString own = ts3::takeString(nick);
+        if (!own.isEmpty() && own.size() <= 64) {
+            v.ownNick = own;
+            v.ownUid  = ts3::ownUid(sch);
+        }
+    }
+}
+
+QString ChatLayout::mentionNick(QTextBrowser* browser)
+{
+    View* v = viewFor(browser);
+    if (!v || m_mode == Mode::Classic || !Settings::instance().chatMentions)
+        return QString();
+    if (v->ownNick.isEmpty())
+        learnOwn(*v); // ChatAutoLink's first pass comes before the layout's first step
+    return v->ownNick;
 }
 
 void ChatLayout::restyleSoon(QTextBrowser* browser, int block)

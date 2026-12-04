@@ -90,6 +90,7 @@ class SelfTest : public QObject
     qint64                    m_stallMaxAt = 0;
     int                       m_stallTicks = 0;
     int                       m_stallOver[3] = {0, 0, 0}; // gaps over 100, 250 and 1000 ms
+    bool                      m_browserCapture = false; // 2.7.5: browser.capture is on (link.click refuses without it)
 };
 
 #endif

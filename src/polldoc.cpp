@@ -9,6 +9,7 @@
 #include <QUrl>
 #include <QVariantList>
 
+#include "autolinkdoc.h"  // 2.7.5: a bare web address's link is text here
 #include "emojiformat.h"  // HD emoji kept as what they stand for
 #include "i18n.h"
 #include "layoutformat.h" // TS Media's chat layout: whether the card needs a line break in front
@@ -59,7 +60,8 @@ bool isSeparator(QTextDocument* doc, int position)
 // the cards on unload): what comes back is TeamSpeak's format.
 QPair<QString, QTextFormat> asReceived(const QString& text, const QTextCharFormat& styled)
 {
-    const QTextCharFormat format = layoutdoc::originalCharFormat(styled);
+    // 2.7.5: and without a bare web address's link (autolinkdoc.h): it is given back before the cards on unload.
+    const QTextCharFormat format = layoutdoc::originalCharFormat(autolinkdoc::teamSpeakFormat(styled));
     if (!emojiformat::isHd(format))
         return {text, format};
     const QString emoji = emojiformat::originalText(format);
@@ -215,8 +217,8 @@ Found parseBlock(const QTextBlock& block)
             }
             break;
         }
-        if (!p.format.isAnchor() || p.format.isImageFormat())
-            continue;
+        if (!p.format.isAnchor() || p.format.isImageFormat() || autolinkdoc::isAutoLink(p.format))
+            continue; // 2.7.5: a bare web address TS Media linked is never a poll's marker
         const polls::Marker m = polls::parseMarker(p.format.anchorHref());
         if (m.valid()) {
             marker    = m;

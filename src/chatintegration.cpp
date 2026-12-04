@@ -90,6 +90,7 @@
 #include "chatzoom.h" // 2.7 F5
 #include "darkmode.h" // 2.7 dark mode: DarkMode::isActive() for the chats' colours
 #include "chattextspoilers.h"   // 2.7 F1: text spoilers
+#include "chatautolink.h"       // 2.7.5: bare web addresses become links
 #include "diagnosticscollect.h" // 2.7 F1: their counts in the diagnostic info
 #include "inputformat.h"        // 2.7 F1: formatting in the chat input
 
@@ -415,6 +416,11 @@ ChatIntegration::~ChatIntegration()
     // and overlays gone), while the replies, the emoji and the albums it sits on are still there.
     delete m_layout;
     m_layout = nullptr;
+    // 2.7.5: every link we made of a bare web address back to TeamSpeak's text (also block and cursor formats TeamSpeak
+    // copied from one, also in documents TeamSpeak swapped out), the timers gone: after the layout (it styled our links as
+    // body links and gave them back as ours), before the text spoilers (a revealed spoiler's text may hold one).
+    delete m_autoLinks;
+    m_autoLinks = nullptr;
     // 2.7 F1: every text spoiler back to TeamSpeak's text (the replies, emoji and albums it sits among are still
     // there), the handler unregistered and deleted, the chat's cursor back.
     delete m_textSpoilers;
@@ -656,6 +662,26 @@ void ChatIntegration::start()
             return inputs && inputs->showsPlaceholder(input);
         };
     }
+    // 2.7.5: bare web addresses in messages become links like TeamSpeak's own (after the text spoilers and before the text
+    // reactions in every scan; attached after the text spoilers and before the layout, so a new line is linked before
+    // the layout styles it). No setting, no network: TeamSpeak's own click handling opens them.
+    {
+        ChatAutoLink::Host host;
+        host.othersMutating = [this] { return m_mutating || ChatEmoji::isMutating() || ChatLayout::isMutating(); };
+        host.setMutating    = [this](bool on) {
+            const bool was = m_mutating;
+            m_mutating     = on;
+            return was;
+        };
+        host.linked = [this](QTextBrowser* browser, int block) {
+            if (m_layout) // it styled the block before we linked in it (our edits are "mutating": it didn't see them)
+                m_layout->restyleSoon(browser, block);
+        };
+        host.mentionNick = [this](QTextBrowser* browser) { // a mention of your nickname stays the layout's
+            return m_layout ? m_layout->mentionNick(browser) : QString();
+        };
+        m_autoLinks = new ChatAutoLink(host, this);
+    }
 
 #ifdef TSMEDIA_TESTHOOKS
     QFile options(ts3::dataDir() + QStringLiteral("/selftest_options.txt"));
@@ -737,6 +763,8 @@ void ChatIntegration::discover()
             scheduleScan(v.browser);
             if (m_emoji) // 2.2 emoji
                 m_emoji->documentSwapped(v.browser);
+            if (m_autoLinks) // 2.7.5: the new document read newest first (before the layout styles it), the old one given back on unload
+                m_autoLinks->documentSwapped(v.browser);
             if (m_layout) // chat redesign: the new document styled newest first, the old one given back on unload
                 m_layout->documentSwapped(v.browser);
             if (m_textSpoilers) // 2.7 F1: the new document gets the handler and a full pass
@@ -825,6 +853,10 @@ void ChatIntegration::attachBrowser(QTextBrowser* browser)
     // step styles it (a mention inside a hidden spoiler would tint the row; the pass also asks the layout to look again).
     if (m_textSpoilers)
         m_textSpoilers->attach(browser);
+    // 2.7.5: after the text spoilers and before the layout: our watcher of the chat's changes comes before the layout's, so
+    // a new line is linked before the layout styles it and before TeamSpeak paints it.
+    if (m_autoLinks)
+        m_autoLinks->attach(browser);
     if (m_layout) // chat redesign
         m_layout->attach(browser);
 
@@ -836,7 +868,7 @@ void ChatIntegration::attachBrowser(QTextBrowser* browser)
         const QPointer<QTextBrowser> b(browser);
         auto* hold = new LoadHold(browser, place, [this, b] {
             View* view = b ? viewFor(b) : nullptr;
-            return view && (view->scanQueued || (m_layout && m_layout->hasWork(b)));
+            return view && (view->scanQueued || (m_layout && m_layout->hasWork(b)) || (m_autoLinks && m_autoLinks->hasWork(b)));
         }, this);
         m_views[browser].hold = hold;
         m_activeHolds += hold->active() ? 1 : 0;
@@ -1176,6 +1208,8 @@ void ChatIntegration::scan(QTextBrowser* browser)
             m_replies->afterScan(browser);
         if (m_textSpoilers) // 2.7 F1: text spoilers hidden (before anything gives a link in them a slot)
             m_textSpoilers->afterScan(browser);
+        if (m_autoLinks) // 2.7.5: bare web addresses linked (after the spoilers hid theirs, before the layout styles them)
+            m_autoLinks->afterScan(browser);
         if (m_textReactions) // 2.3 text reactions: the messages read, their reaction rows
             m_textReactions->afterScan(browser);
         if (m_links) // 2.4 link previews: the cards and media under web links
@@ -1224,6 +1258,8 @@ void ChatIntegration::scan(QTextBrowser* browser)
         m_replies->afterScan(browser);
     if (m_textSpoilers) // 2.7 F1: text spoilers hidden (before anything gives a link in them a slot)
         m_textSpoilers->afterScan(browser);
+    if (m_autoLinks) // 2.7.5: bare web addresses linked (after the spoilers hid theirs, before the layout styles them)
+        m_autoLinks->afterScan(browser);
     if (m_textReactions) // 2.3 text reactions: the messages read, their reaction rows
         m_textReactions->afterScan(browser);
     if (m_links) // 2.4 link previews: the cards and media under web links

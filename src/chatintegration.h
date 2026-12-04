@@ -29,6 +29,7 @@ class LoadHold;         // 2.7 (R-DEF-1): one per chat while its load styles it 
 class ChatZoom;         // 2.7 F5: the saved chat zoom (chatzoom.h)
 class ShowPlace;        // 2.7.1: a chat's place across Qt's move at its first Show (showplace.h)
 class ChatTextSpoilers; // 2.7 F1: text spoilers in the chats (chattextspoilers.h)
+class ChatAutoLink;     // 2.7.5: bare web addresses in the chats become links (chatautolink.h)
 class InputFormat;      // 2.7 F1: formatting in the chat input (inputformat.h)
 class QUrl;
 namespace linkpreview {
@@ -128,6 +129,7 @@ class ChatIntegration : public QObject
     ChatEmoji*   emoji() const { return m_emoji; }
     ChatReplies* replies() const { return m_replies; }
     ChatTextSpoilers* textSpoilers() const { return m_textSpoilers; } // 2.7 F1
+    ChatAutoLink*     autoLinks() const { return m_autoLinks; }       // 2.7.5
     InputFormat*      inputFormat() const { return m_inputFormat; }   // 2.7 F1
 
     // 2.2 reply: the "Reply to the last message" hotkey (chatreplies.h).
@@ -565,6 +567,7 @@ class ChatIntegration : public QObject
     ChatPolls*                              m_polls     = nullptr; // 2.3 poll
     ChatLinkPreviews*                       m_links     = nullptr; // 2.4 link previews
     ChatTextSpoilers*                       m_textSpoilers = nullptr; // 2.7 F1: text spoilers
+    ChatAutoLink*                           m_autoLinks    = nullptr; // 2.7.5: bare web addresses become links
     InputFormat*                            m_inputFormat  = nullptr; // 2.7 F1: Bold, Italic, Underline, Spoiler in the input
     // 2.3.4: the own-link handler and the press it took (TeamSpeak saw neither press nor release).
     std::function<bool(const QString&, bool)> m_ownLinkHandler;

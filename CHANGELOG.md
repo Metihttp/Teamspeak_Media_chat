@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Version 2.0.6 is the first public release. Earlier versions were internal builds without a public release; they are listed briefly at the end.
 
+## [2.7.5] - 2026-12-04
+
+2.7.5 is an important update: TS Media chat 2.4.0 and later with automatic update checks on installs it without a click ([how](docs/UPDATES.md#important-updates)), and it starts the next time you open TeamSpeak. Older versions offer it as usual; with automatic checks off, the offer comes when you check for updates.
+
+### Added
+- Web addresses written without `https://` or `www.` are links in the chat. `example.com`, `discord.gg/abc` or `shop.example.co.uk/item?id=7` in a message now look like TeamSpeak's own links (its link color and underline in your style, in Cozy, Compact and Classic, with dark mode on and off) and open with one click the way TeamSpeak opens its own links, with TeamSpeak's warning about external links first unless you turned that off. TeamSpeak showed them as plain text. Only your chat shows them differently: what you send and what others see stay the same, and TS Media never contacts these addresses (no link preview, no request); only your click opens one. An address in a hidden spoiler stays hidden and becomes a link once you reveal it; e-mail addresses, numbers like `2.7.4`, file names like `readme.md`, TeamSpeak server addresses like `ts.example.com:9987` and words that touch other letters stay text ([which addresses](docs/USAGE.md#web-addresses-as-links)).
+
 ## [2.7.4] - 2026-11-20
 
 2.7.4 is an important update: TS Media chat 2.4.0 and later with automatic update checks on installs it without a click ([how](docs/UPDATES.md#important-updates)), and it starts the next time you open TeamSpeak. Older versions offer it as usual; with automatic checks off, the offer comes when you check for updates.
@@ -452,6 +459,7 @@ Version 2.0.6 is the first public release. Earlier versions were internal builds
 - Files are uploaded to the channel's file browser (`/tsmedia`) and posted as a normal `ts3file://` link that works for everyone.
 - Inline image previews and file cards for users with the plugin.
 
+[2.7.5]: https://github.com/Metihttp/Teamspeak_Media_chat/compare/v2.7.4...v2.7.5
 [2.7.4]: https://github.com/Metihttp/Teamspeak_Media_chat/compare/v2.7.3...v2.7.4
 [2.7.3]: https://github.com/Metihttp/Teamspeak_Media_chat/compare/v2.7.2...v2.7.3
 [2.7.2]: https://github.com/Metihttp/Teamspeak_Media_chat/compare/v2.7.1...v2.7.2

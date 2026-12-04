@@ -22,9 +22,13 @@ Answers to common questions, grouped by topic. Each question has its own link, s
 
 Windows considers the plugin DLL damaged. Usually an antivirus product quarantined or modified it, or the download was incomplete. Close TeamSpeak, download the package again from the [releases page](https://github.com/Metihttp/Teamspeak_Media_chat/releases/latest) and reinstall it. If it happens again, add an exclusion for `%APPDATA%\TS3Client\plugins` in your antivirus. The DLL is not code-signed, so some antivirus heuristics may flag it.
 
+### Windows 11 Smart App Control blocks the plugin
+
+The plugin's DLL is not code-signed, so with Smart App Control on, Windows 11 can block it, and then TeamSpeak can't load the plugin (the Code Integrity log in Event Viewer shows event 3077 for it). There is no signed build yet ([issue #2](https://github.com/Metihttp/Teamspeak_Media_chat/issues/2)), and Smart App Control has no exceptions for single files, so turning it off in **Windows Security → App & browser control → Smart App Control settings** is the only way for now. On many Windows 11 versions it can't be turned on again later without reinstalling or resetting Windows, so check that first.
+
 ### The plugin doesn't show up in TeamSpeak
 
-Check that you run TeamSpeak 3.6.x and that the plugin is enabled in **Tools → Options → Addons**. The TeamSpeak log (`%APPDATA%\TS3Client\logs`) should contain a line like `TS Media chat 2.7.4 loaded`.
+Check that you run TeamSpeak 3.6.x and that the plugin is enabled in **Tools → Options → Addons**. The TeamSpeak log (`%APPDATA%\TS3Client\logs`) should contain a line like `TS Media chat 2.7.5 loaded`.
 
 ### How do I update?
 
@@ -248,6 +252,14 @@ The sender has TS Media and shares a preview through your TeamSpeak server, so y
 ### A link has no card
 
 Cards need a page that tells its title and a short text or picture. Pages behind a bot check, a cookie or sign-in page, or that only work with scripts (TikTok, many shops) give none, and some links are never loaded on purpose (sign-in and download links, documents, TikTok, IMDb, Amazon, Google Maps, and Deezer, whose pictures can't be loaded). Other web pages also need **Show cards for other web pages**. A card that failed, or a page the sender's plugin found nothing on, can be tried by hand: right-click the message, **Load link previews**.
+
+### Why is an address without `https://` a link now?
+
+Since 2.7.5, TS Media shows web addresses that TeamSpeak leaves as plain text (`example.com`, `discord.gg/abc`) as links in your chat, in TeamSpeak's link look; one click opens them the way TeamSpeak opens its own links, with its warning about external links first unless you turned it off. Nothing is sent differently and nothing is loaded for them: they get no link preview, and only your click opens one. [Which addresses](USAGE.md#web-addresses-as-links).
+
+### Why is `ok.now` a link but `readme.md` isn't?
+
+A name counts as an address when its last part is a top-level domain, and many short words are one: `.now`, `.how`, `.is` and `.me` exist, so `ok.now` or `this.is` become links (harmless: nothing is loaded, and a click goes through TeamSpeak's warning about external links unless you turned it off). Names that are usually file names stay text even though their ending is a top-level domain too: `.java`, `.md`, `.mov`, `.ps`, `.py`, `.sc`, `.sh`, `.so` and `.zip` (`readme.md`, `notion.so`), unless written like `www.readme.md` or followed by a port, path, query or fragment (`notion.so/page`). So does a capitalized ending after a full stop without a space (`Hello.How are you`), a name that touches other letters, Persian or Arabic ones too (`سایتexample.com`), and a TeamSpeak server's address (`ts.example.com:9987`), so you can still copy it.
 
 ### My Nextcloud link shows no preview
 

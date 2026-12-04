@@ -18,6 +18,9 @@
 
 #include "accessgroup.h" // 2.2 servergroup
 #include "appearancesection.h" // 2.7 dark mode: Settings → Chat → Appearance
+#ifdef TSMEDIA_TESTHOOKS
+#include "autolink.h" // 2.7.5 live: the textmsg log of messages with a bare web address
+#endif
 #include "chatintegration.h"
 #include "chatlayout.h"        // chat redesign: avatars
 #include "chatlayoutsection.h" // chat redesign
@@ -1351,8 +1354,9 @@ TS3_EXPORT int ts3plugin_onTextMessageEvent(uint64 serverConnectionHandlerID, an
     const QString text = str(message);
 #ifdef TSMEDIA_TESTHOOKS
     // 2.4 live pass A: what TeamSpeak hands over for messages with web links (our own come back here too), and
-    // the hash the sender's pipeline computes from it (receivers compute theirs from the chat document).
-    if (text.contains(QLatin1String("http"), Qt::CaseInsensitive) || text.contains(QLatin1String("www."), Qt::CaseInsensitive)) {
+    // the hash the sender's pipeline computes from it (receivers compute theirs from the chat document). 2.7.5 live: also
+    // for a bare web address (what is sent stays as typed).
+    if (text.contains(QLatin1String("http"), Qt::CaseInsensitive) || text.contains(QLatin1String("www."), Qt::CaseInsensitive) || autolink::mayHold(text)) {
         const uint64  tSch  = serverConnectionHandlerID;
         const QString tUid  = str(fromUniqueIdentifier);
         const int     tMode = targetMode;

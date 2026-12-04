@@ -65,6 +65,9 @@ class ChatLayout : public QObject
     // ChatReplies: before it collapses (or gives back) a quote line in block, and after.
     void unstyle(QTextBrowser* browser, int block);
     void restyleSoon(QTextBrowser* browser, int block);
+    // 2.7.5: your nickname whose mentions this chat's messages get a pill and a row mark for (P2), empty when they get none
+    // (the classic look, mentions off, not known yet): ChatAutoLink leaves an address over such a mention as text.
+    QString mentionNick(QTextBrowser* browser);
     // ChatIntegration's albums showed or hid these blocks: the next visible message is grouped again.
     void visibilityChanged(QTextBrowser* browser, const QSet<int>& blocks);
     // ChatReplies: the reply being written changed (its row gets the focus look).
@@ -206,6 +209,7 @@ class ChatLayout : public QObject
     bool  processBlock(View& view, int n);
     void  restoreView(View& view, bool dropPictures);
     layoutdoc::Env envFor(View& view) const;
+    static void    learnOwn(View& view); // mentions (P2): your nickname and uid on a shown chat's server
     QString        styleKeyOf(const layoutdoc::Env& env) const;
     void  refreshEnv(View& view, bool widthNow = false); // widthNow (2.7.2): a width-only change applied at once
     QDate dateFor(View& view, int n);

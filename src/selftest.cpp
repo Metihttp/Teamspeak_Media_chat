@@ -145,7 +145,10 @@
 #include <QTextEdit>
 #include <QTextBlock>
 #include <QTextBrowser>
+#include <QTextFragment>
 #include <QTimer>
+#include <QCursor>
+#include <QUrl>
 #include <QWheelEvent>
 
 #include <functional>
@@ -153,6 +156,8 @@
 // QtGui's own (exported, the path QTest uses): a key offered to the application's shortcuts as real input is.
 Q_GUI_EXPORT bool qt_sendShortcutOverrideEvent(QObject* o, ulong timestamp, int k, Qt::KeyboardModifiers mods, const QString& text, bool autorep, ushort count);
 
+#include "autolinkdoc.h"   // 2.7.5 live: bare web addresses as links (AUTOLINK, link.click)
+#include "chatautolink.h"  // 2.7.5 live: autolink.dump
 #include "chatavatars.h"   // 2.3 live pass A: avatar file names
 #include "chatemoji.h"     // part 3: HD emoji counts
 #include "chatinput.h"     // 2.2.1: TeamSpeak's placeholder in the chat input
@@ -2480,6 +2485,8 @@ QString describeFormat(const QTextCharFormat& f)
     }
     if (f.hasProperty(layoutformat::kApplied))
         parts << QString::fromLatin1("APPLIED");
+    if (autolinkdoc::isAutoLink(f)) // 2.7.5: a bare web address TS Media linked
+        parts << QString::fromLatin1("AUTOLINK");
     // 2.7.2 live: the text style dark mode maps back (D5/D9): no colour is "fg=-", the weight is always shown ("w=-": none).
     parts << (f.foreground().style() != Qt::NoBrush ? QString::fromLatin1("fg=") + f.foreground().color().name() : QString::fromLatin1("fg=-"));
     if (f.hasProperty(darkchat::kOriginal)) // 2.7.1: the colour dark mode gives back at off
@@ -2704,6 +2711,15 @@ bool SelfTest::runPart3(const QString& cmd, const QJsonObject& c, bool* handled)
                     if (emojiformat::isHd(charFormatAt(b->document(), q)))
                         p = q;
                 }
+            } else if (at == QLatin1String("autolink") || at == QLatin1String("tslink")) {
+                // 2.7.5 live: the first character of the message's first link of ours (autolink) or of TeamSpeak's own web
+                // link (tslink): TeamSpeak's menu reads the anchor there.
+                const bool ours = at == QLatin1String("autolink");
+                for (int q = m.textStart; q < tb.position() + tb.length() - 1 && p < 0; ++q) {
+                    const QTextCharFormat f = charFormatAt(b->document(), q);
+                    if (f.isAnchor() && f.anchorHref().startsWith(QLatin1String("http"), Qt::CaseInsensitive) && autolinkdoc::isAutoLink(f) == ours)
+                        p = q;
+                }
             } else if (at == QLatin1String("nick")) { // the header's client link (TeamSpeak's own client menu)
                 for (int q = tb.position(); q < m.textStart && p < 0; ++q) {
                     const QTextCharFormat f = charFormatAt(b->document(), q);
@@ -2728,6 +2744,110 @@ bool SelfTest::runPart3(const QString& cmd, const QJsonObject& c, bool* handled)
         sendMouse(vp, QEvent::MouseButtonRelease, pos, Qt::RightButton, Qt::NoButton);
         QCoreApplication::postEvent(vp, new QContextMenuEvent(QContextMenuEvent::Mouse, pos, global, Qt::NoModifier));
         next(c.value(QString::fromLatin1("ms")).toInt(900)); // the menu opens from the event loop (TeamSpeak's may run its own loop)
+        return false;
+    }
+    // 2.7.5 live: bare web addresses as links.
+    //   {"cmd":"autolink.dump"}   the module's counters, every chat's links of ours and pending work; the visible chat's
+    //                             links (block, text, href) also to debug/<name>.txt
+    //   {"cmd":"link.click","find":"<text of the message>","kind":"auto|ts","n":0}   one left click on the message's nth
+    //                             link of ours (auto) or of TeamSpeak's (ts), with the real pointer there (TeamSpeak's
+    //                             handler reads the anchor under it). Refused unless browser.capture is on and the link
+    //                             goes to example.com, example.org or example.net (or a name under them).
+    //   {"cmd":"ctxmenu","at":"autolink|tslink","find":"..."}   the menu on the message's first link of ours or of TeamSpeak's
+    if (cmd == QLatin1String("autolink.dump")) {
+        ChatAutoLink* links = m_chat->autoLinks();
+        if (!links) {
+            say(QString::fromLatin1("autolink.dump: no module"));
+            return true;
+        }
+        const ChatAutoLink::Stats st = links->stats();
+        say(QString::fromLatin1("autolink.dump: made %1, steps %2, 0 ms passes %3, blocks read %4, restyles asked %5, longest pass %6 us, longest edit block %7 us, edit blocks %8")
+                .arg(st.links)
+                .arg(st.steps)
+                .arg(st.early)
+                .arg(st.blocksRead)
+                .arg(st.restyles)
+                .arg(st.maxStepUs)
+                .arg(st.maxEditUs)
+                .arg(st.edits));
+        for (auto it = m_chat->m_views.constBegin(); it != m_chat->m_views.constEnd(); ++it) {
+            if (!it->browser)
+                continue;
+            say(QString::fromLatin1("autolink.dump: chat %1%2: %3 link(s), pending %4")
+                    .arg(it->number)
+                    .arg(it->browser == b ? QString::fromLatin1(" (visible)") : QString())
+                    .arg(autolinkdoc::count(it->browser->document()))
+                    .arg(links->hasWork(it->browser) ? 1 : 0));
+        }
+        const QStringList lines = b ? links->describe(b) : QStringList();
+        for (int i = 0; i < lines.size() && i < 40; ++i)
+            say(QString::fromLatin1("autolink.dump: ") + visible(lines.at(i)));
+        writeDebugText(str("name", "autolinkdump"), lines.join(QLatin1Char('\n')));
+        return true;
+    }
+    if (cmd == QLatin1String("link.click")) {
+        if (!m_browserCapture) {
+            say(QString::fromLatin1("link.click: refused: browser.capture is off (no click may reach a browser)"));
+            return true;
+        }
+        const QTextBlock tb = b ? findMessage(b) : QTextBlock();
+        if (!tb.isValid()) {
+            say(QString::fromLatin1("link.click: no message with \"%1\"").arg(str("find", "")));
+            return true;
+        }
+        const bool              ours = str("kind", "auto") == QLatin1String("auto");
+        const int               nth  = c.value(QString::fromLatin1("n")).toInt(0);
+        const replydoc::Message m    = replydoc::parseBlock(tb);
+        // The message's web links of that kind (one link over several fragments is one).
+        QVector<QPair<int, QString>> found; // first position, href
+        int                          lastEnd = -1;
+        for (auto it = tb.begin(); !it.atEnd(); ++it) {
+            const QTextFragment f = it.fragment();
+            if (!f.isValid() || f.position() + f.length() <= m.textStart)
+                continue;
+            const QTextCharFormat cf = f.charFormat();
+            if (!cf.isAnchor() || !cf.anchorHref().startsWith(QLatin1String("http"), Qt::CaseInsensitive) || autolinkdoc::isAutoLink(cf) != ours)
+                continue;
+            if (!found.isEmpty() && found.last().second == cf.anchorHref() && lastEnd == f.position()) {
+                lastEnd = f.position() + f.length();
+                continue;
+            }
+            found.append({qMax(f.position(), m.textStart), cf.anchorHref()});
+            lastEnd = f.position() + f.length();
+        }
+        if (nth < 0 || nth >= found.size()) {
+            say(QString::fromLatin1("link.click: block %1 has %2 %3 link(s), no #%4").arg(tb.blockNumber()).arg(found.size()).arg(ours ? QString::fromLatin1("auto") : QString::fromLatin1("ts")).arg(nth));
+            return true;
+        }
+        const QString href = found.at(nth).second;
+        const QString host = QUrl(href).host().toLower();
+        bool          safe = false;
+        for (const char* reserved : {"example.com", "example.org", "example.net"})
+            safe = safe || host == QLatin1String(reserved) || host.endsWith(QLatin1Char('.') + QLatin1String(reserved));
+        if (!safe) {
+            say(QString::fromLatin1("link.click: refused: %1 is not an example.com, .org or .net address").arg(href));
+            return true;
+        }
+        ensureShown(b, tb);
+        const QPoint pos = charRect(b, found.at(nth).first + 1).center();
+        if (b->anchorAt(pos) != href) {
+            say(QString::fromLatin1("link.click: refused: the anchor at %1,%2 is \"%3\", not %4").arg(pos.x()).arg(pos.y()).arg(b->anchorAt(pos), href));
+            return true;
+        }
+        QWidget* vp = b->viewport();
+        QCursor::setPos(vp->mapToGlobal(pos)); // TeamSpeak's handler reads the anchor under the real pointer
+        sendMouse(vp, QEvent::MouseMove, pos, Qt::NoButton, Qt::NoButton);
+        sendMouse(vp, QEvent::MouseButtonPress, pos, Qt::LeftButton, Qt::LeftButton);
+        sendMouse(vp, QEvent::MouseButtonRelease, pos, Qt::LeftButton, Qt::NoButton);
+        say(QString::fromLatin1("link.click: %1 link #%2 of block %3 -> %4 at %5,%6 (pointer %7)")
+                .arg(ours ? QString::fromLatin1("auto") : QString::fromLatin1("ts"))
+                .arg(nth)
+                .arg(tb.blockNumber())
+                .arg(href)
+                .arg(pos.x())
+                .arg(pos.y())
+                .arg(vp->cursor().shape() == Qt::PointingHandCursor ? QString::fromLatin1("pointing hand") : QString::number(vp->cursor().shape())));
+        next(c.value(QString::fromLatin1("ms")).toInt(900)); // TeamSpeak's dialog (or the open) comes from the event loop
         return false;
     }
     // 2.7 live: the keyboard's menu on a message (as the Menu key or Shift+F10 with the text cursor in it): the
@@ -4858,6 +4978,7 @@ bool SelfTest::runPart8(const QString& cmd, const QJsonObject& c, bool* handled)
     *handled = true;
     if (cmd == QLatin1String("browser.capture")) {
         const bool on = c.value(QString::fromLatin1("on")).toBool(true);
+        m_browserCapture = on; // 2.7.5: link.click needs it
         for (const char* scheme : {"https", "http"}) {
             if (on)
                 QDesktopServices::setUrlHandler(QString::fromLatin1(scheme), this, "capturedUrl");
